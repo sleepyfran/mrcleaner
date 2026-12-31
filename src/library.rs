@@ -29,6 +29,8 @@ const TOOLS: &[(&str, &str)] = &[
     ("go-build", "Go"),
     ("org.swift.swiftpm", "SwiftPM"),
     ("claude-cli-nodejs", "Claude Code"),
+    ("copilot", "Copilot CLI"),
+    ("antigravity", "Antigravity"),
     ("ms-playwright", "Playwright"),
     ("CocoaPods", "CocoaPods"),
 ];

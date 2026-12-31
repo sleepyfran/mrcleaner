@@ -17,9 +17,13 @@ on your computer.
   different `CARGO_HOME`, are not detected.
 - **Xcode** DerivedData, and DeviceSupport replaced by a newer version for the
   same device.
+- **AI agents**: logs of Claude Code, Codex, Copilot CLI, Antigravity CLI, Cursor and
+  opencode while they are not running, and Claude Code scratchpads in
+  `/private/tmp`.
 
 Listed but defaults unticked: everything in `~/Library/Caches`, toolchains, simulator
-runtimes, Xcode Archives and the local Maven repository. Folders used by a
+runtimes, Xcode Archives, the local Maven repository and the session history of AI
+agents (which goes to the Trash). Folders used by a
 running program are unticked too.
 
 Cloud folders, other volumes and symlinks are never entered. Every removal is logged to `~/Library/Logs/mrcleaner.log`.

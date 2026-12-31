@@ -52,10 +52,19 @@ impl System {
         self.processes.iter().any(|p| p.contains(needle))
     }
 
+    /// Whether a program with this file name runs, directly or as a script.
+    pub fn command_is_running(&self, name: &str) -> bool {
+        self.processes.iter().any(|p| {
+            p.split_whitespace()
+                .take(2)
+                .any(|word| Path::new(word).file_name().is_some_and(|f| f == name))
+        })
+    }
+
     /// Unticks every candidate that a running process names in its command line.
     pub fn untick_in_use(&self, candidates: &mut [Candidate]) {
         for c in candidates {
-            if self.is_running(&format!("{}/", c.path.display())) {
+            if self.processes.iter().any(|p| names_folder(p, &c.path)) {
                 c.selected = false;
                 c.in_use = true;
                 c.notes.push("a running program is using it".into());
@@ -66,6 +75,16 @@ impl System {
     pub fn app_is_running(&self, app: &App) -> bool {
         self.is_running(&format!("{}/Contents/", app.path.display()))
     }
+}
+
+/// Whether a command line names something inside `folder`.
+pub fn names_folder(process: &str, folder: &Path) -> bool {
+    let inside = format!("{}/", folder.display());
+    // /tmp is a symlink to /private/tmp, and programs use either name.
+    process.contains(&inside)
+        || inside
+            .strip_prefix("/private")
+            .is_some_and(|short| short.starts_with("/tmp/") && process.contains(short))
 }
 
 /// Command lines of running processes, plus the path of this program.
@@ -141,5 +160,23 @@ mod tests {
         system.untick_in_use(&mut items);
         assert!(!items[0].selected);
         assert!(items[1].selected);
+    }
+
+    #[test]
+    fn recognises_both_names_of_the_temp_folder() {
+        let folder = Path::new("/private/tmp/claude-501/s/1");
+        assert!(names_folder("/private/tmp/claude-501/s/1/app", folder));
+        assert!(names_folder("node /tmp/claude-501/s/1/app.js", folder));
+        assert!(!names_folder("node /tmp/claude-501/s/12/app.js", folder));
+    }
+
+    #[test]
+    fn finds_running_commands() {
+        let system = System {
+            processes: vec!["node /opt/bin/codex".into(), "vim a b claude".into()],
+            ..System::default()
+        };
+        assert!(system.command_is_running("codex"));
+        assert!(!system.command_is_running("claude"));
     }
 }

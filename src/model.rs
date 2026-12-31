@@ -7,15 +7,17 @@ pub enum Category {
     PackageCache,
     Xcode,
     Toolchain,
+    Agent,
     LibraryCache,
 }
 
 impl Category {
-    pub const ALL: [Category; 5] = [
+    pub const ALL: [Category; 6] = [
         Category::Project,
         Category::PackageCache,
         Category::Xcode,
         Category::Toolchain,
+        Category::Agent,
         Category::LibraryCache,
     ];
 
@@ -25,6 +27,7 @@ impl Category {
             Category::PackageCache => "Package caches",
             Category::Xcode => "Xcode and simulators",
             Category::Toolchain => "Toolchains and SDKs",
+            Category::Agent => "AI agents",
             Category::LibraryCache => "~/Library/Caches",
         }
     }

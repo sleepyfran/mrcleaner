@@ -17,6 +17,11 @@ pub fn is_dataless(meta: &Metadata) -> bool {
 pub struct Guard {
     /// Canonical home directory.
     pub home: PathBuf,
+    /// Owner of the home directory.
+    pub uid: u32,
+    /// Where Claude Code keeps temporary files, the only place outside home
+    /// that anything is removed from.
+    pub claude_tmp: PathBuf,
     dev: u64,
     protected: Vec<PathBuf>,
     excluded: Vec<PathBuf>,
@@ -25,7 +30,8 @@ pub struct Guard {
 impl Guard {
     pub fn new(home: &Path, exclude: &[PathBuf]) -> Result<Guard> {
         let home = fs::canonicalize(home).context("cannot resolve the home directory")?;
-        let dev = fs::metadata(&home)?.dev();
+        let meta = fs::metadata(&home)?;
+        let (dev, uid) = (meta.dev(), meta.uid());
         let protected = ["Library/CloudStorage", "Library/Mobile Documents"]
             .map(|p| home.join(p))
             .to_vec();
@@ -34,10 +40,17 @@ impl Guard {
         excluded.extend(exclude.iter().filter_map(|p| fs::canonicalize(p).ok()));
         Ok(Guard {
             home,
+            uid,
+            claude_tmp: format!("/private/tmp/claude-{uid}").into(),
             dev,
             protected,
             excluded,
         })
+    }
+
+    /// Whether `path` is the temporary folder of a single Claude Code session.
+    pub fn is_scratchpad(&self, path: &Path) -> bool {
+        path.parent().and_then(Path::parent) == Some(&self.claude_tmp)
     }
 
     /// Whether a directory walk must stop before entering `path`.

@@ -1,3 +1,4 @@
+mod agents;
 mod caches;
 mod clean;
 mod config;
@@ -52,6 +53,7 @@ fn main() -> Result<ExitCode> {
     let system = system::System::detect(&guard.home);
     let mut result = projects::scan(&config, &guard, now);
     result.merge(caches::scan(&guard, &system));
+    result.merge(agents::scan(&guard, &system, config.idle_days, now));
     result.merge(library::scan(&guard, &system, config.idle_days, now));
     system.untick_in_use(&mut result.candidates);
     let min_bytes = config.min_size_mb * 1_000_000;

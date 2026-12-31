@@ -11,6 +11,7 @@ use anyhow::{Context, Result};
 
 use crate::guard::Guard;
 use crate::model::{Action, Candidate, Category};
+use crate::size::measure;
 use crate::{projects, system};
 
 pub fn identity(path: &Path) -> Option<(u64, u64)> {
@@ -87,7 +88,8 @@ fn check(c: &Candidate, guard: &Guard) -> Result<(), String> {
         // Not a folder of ours: simctl does its own checks.
         return Ok(());
     }
-    if c.path == guard.home || !c.path.starts_with(&guard.home) {
+    let scratchpad = guard.is_scratchpad(&c.path);
+    if !scratchpad && (c.path == guard.home || !c.path.starts_with(&guard.home)) {
         return Err("is outside the home folder".into());
     }
     if guard.check(&c.path)?.is_none() {
@@ -99,11 +101,15 @@ fn check(c: &Candidate, guard: &Guard) -> Result<(), String> {
     if c.category == Category::Project {
         projects::recheck(&c.path)?;
     }
-    if !c.in_use {
-        let prefix = format!("{}/", c.path.display());
-        if system::processes()?.iter().any(|p| p.contains(&prefix)) {
-            return Err("a program started using it since the scan".into());
-        }
+    if scratchpad && measure(&c.path).newest != c.last_used {
+        return Err("changed since the scan".into());
+    }
+    if !c.in_use
+        && system::processes()?
+            .iter()
+            .any(|p| system::names_folder(p, &c.path))
+    {
+        return Err("a program started using it since the scan".into());
     }
     let mounts = Command::new("/sbin/mount")
         .output()
@@ -272,6 +278,27 @@ mod tests {
         c.identity = identity(&c.path);
         refused(f.remove(&c), "outside");
         assert!(c.path.exists());
+    }
+
+    #[test]
+    fn removes_only_unchanged_session_folders_from_the_claude_temp_folder() {
+        let mut f = Fixture::new();
+        let tmp = tempfile::tempdir().unwrap();
+        let root = fs::canonicalize(tmp.path()).unwrap();
+        f.guard.claude_tmp = root.clone();
+        let mut c = f.candidate("unused", Category::Agent);
+        for path in [root.clone(), root.join("s"), root.join("s/1/scratchpad")] {
+            fs::create_dir_all(&path).unwrap();
+            c.identity = identity(&path);
+            c.path = path;
+            refused(f.remove(&c), "outside");
+        }
+        c.path = root.join("s/1");
+        c.identity = identity(&c.path);
+        refused(f.remove(&c), "changed since");
+        c.last_used = measure(&c.path).newest;
+        assert_eq!(f.remove(&c), Outcome::Removed);
+        assert!(root.join("s").exists());
     }
 
     #[test]

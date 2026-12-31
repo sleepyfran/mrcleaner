@@ -150,7 +150,7 @@ fn running(c: &Candidate, system: &System) -> Option<String> {
         .then(|| format!("{name} is running"))
 }
 
-fn child_dirs(dir: &std::path::Path) -> Vec<(PathBuf, String)> {
+pub fn child_dirs(dir: &std::path::Path) -> Vec<(PathBuf, String)> {
     let mut dirs: Vec<_> = fs::read_dir(dir)
         .into_iter()
         .flatten()
